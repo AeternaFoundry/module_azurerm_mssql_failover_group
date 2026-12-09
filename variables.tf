@@ -13,6 +13,11 @@ Optional:
     - databases
     - readonly_endpoint_failover_policy_enabled
     - tags
+    - timeouts (block):
+        - create (optional)
+        - delete (optional)
+        - read (optional)
+        - update (optional)
 EOT
 
   type = map(object({
@@ -28,6 +33,12 @@ EOT
       grace_minutes = optional(number)
       mode          = string
     })
+    timeouts = optional(object({
+      create = optional(string)
+      delete = optional(string)
+      read   = optional(string)
+      update = optional(string)
+    }))
   }))
   validation {
     condition = alltrue([
@@ -37,5 +48,30 @@ EOT
     ])
     error_message = "Each partner_server list must contain at least 1 items"
   }
+  validation {
+    condition = alltrue([
+      for k, v in var.mssql_failover_groups : (
+        contains(["Automatic", "Manual"], v.read_write_endpoint_failover_policy.mode)
+      )
+    ])
+    error_message = "must be one of: Automatic, Manual"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mssql_failover_groups : (
+        v.read_write_endpoint_failover_policy.grace_minutes == null || (v.read_write_endpoint_failover_policy.grace_minutes >= 60)
+      )
+    ])
+    error_message = "must be at least 60"
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.mssql_failover_groups : (
+        v.tags == null || (length(v.tags) <= 50)
+      )
+    ])
+    error_message = "[from tags.Validate: invalid when len(value) > 50]"
+  }
+  # Note: 7 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 
